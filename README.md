@@ -1,61 +1,78 @@
 <div align="center">
 
-# 📷 Mesto Full-stack
+# Mesto Full-stack
 
-**Общая фотолента с личными профилями. Пользователи добавляют места по ссылке на фотографию и отмечают понравившиеся карточки.**
+**Фотолента с личными профилями, регистрацией, карточками и лайками — frontend на React и API на Cloudflare Workers.**
 
-![React](https://img.shields.io/badge/React-087E98) ![Workers](https://img.shields.io/badge/Workers-A54809) ![D1](https://img.shields.io/badge/D1-9B4F13)
+![React](https://img.shields.io/badge/React-18-087EA4?logo=react&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
+![D1](https://img.shields.io/badge/Database-D1-F38020?logo=cloudflare&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
 
-[Открыть Mesto](https://goldlexx.github.io/react-mesto-api-full/) · [REST API](#rest-api) · [Локальная разработка](#локальная-разработка)
+[Открыть приложение](https://goldlexx.github.io/react-mesto-api-full/) · [API](#rest-api) · [Frontend](frontend/) · [Backend](backend/)
 
 </div>
 
-![Экран входа в Mesto с полями электронной почты и пароля](screenshots/local-home.jpg)
+![Экран входа Mesto](screenshots/local-home.jpg)
 
-## От профиля до первой карточки
+## О проекте
 
-Зарегистрируйтесь, войдите и заполните профиль. Имя, описание и аватар редактируются в отдельных формах. Для нового места укажите название и HTTP(S)-ссылку на изображение. Файл остаётся у владельца изображения, а Mesto хранит ссылку.
+Mesto Full-stack — приложение для публикации фотографий мест. Пользователь создаёт учётную запись, редактирует профиль, добавляет карточки по ссылке на изображение, ставит лайки и удаляет собственные публикации.
 
-В ленте можно открыть фотографию крупно, поставить или снять лайк. Пользователь может удалить собственную карточку. Сервер проверяет владельца, поэтому право удаления не зависит от того, видна ли кнопка в интерфейсе.
+Проект объединяет React-клиент и собственный REST API. Production API работает на Cloudflare Workers и хранит пользователей, карточки и лайки в отдельной базе D1. В backend также сохранена предыдущая реализация на Express/MongoDB для локальной разработки и истории проекта.
+
+## Возможности
+
+- Регистрация и вход по email и паролю.
+- JWT-аутентификация и защищённые маршруты.
+- Редактирование имени, описания и аватара.
+- Создание карточки по названию и HTTP(S)-ссылке на изображение.
+- Общая лента карточек.
+- Просмотр фотографий в увеличенном виде.
+- Добавление и снятие лайков.
+- Удаление только собственной карточки.
+- Хранение коллекции пользователя в базе данных.
+
+Изображения хранятся на внешнем хостинге: API сохраняет URL и не загружает файлы.
 
 ## Архитектура
 
 ```mermaid
 flowchart LR
-    Client[React на GitHub Pages] -->|REST и Bearer JWT| Worker[Cloudflare Worker]
-    Worker --> D1[(Пользователи, карточки и лайки)]
-    Client -->|Фотография по URL| Images[Хост изображения]
+    Browser[React frontend] -->|HTTPS + Bearer JWT| Worker[Cloudflare Worker]
+    Worker --> D1[(Cloudflare D1)]
+    Browser -->|Image URL| Host[Image hosting]
 ```
 
-| Технология | Что делает в проекте |
+| Часть | Назначение |
 | --- | --- |
-| React 18 и React Router | Формы, защищённые маршруты, состояние профиля и карточек в [frontend/](frontend/) |
-| Cloudflare Workers и Web Crypto | REST API, проверка прав, хеширование паролей и подпись JWT в [worker.js](backend/worker.js) |
-| D1 | Отдельная база Mesto со [схемой и миграциями](backend/migrations/) |
-| Express и MongoDB | Предыдущая реализация в backend для локальной разработки |
+| [`frontend/`](frontend/) | React 18, React Router, формы и интерфейс фотоленты |
+| [`backend/worker.js`](backend/worker.js) | Production REST API на Cloudflare Workers |
+| [`backend/migrations/`](backend/migrations/) | SQL-миграции схемы D1 |
+| [`backend/app.js`](backend/app.js) | Сохранённая legacy-реализация на Express |
+| [`backend/README.md`](backend/README.md) | Детали настройки Worker, D1 и legacy API |
+
+Пароли в production Worker хешируются с помощью PBKDF2 через Web Crypto. JWT подписывается секретом `JWT_SECRET`, который хранится в настройках Cloudflare, а не в репозитории.
 
 ## REST API
 
-Опубликованный адрес — `https://mesto-api.rustik-yuldashev.workers.dev`. Регистрация (`POST /signup`) и вход (`POST /signin`) доступны без JWT. Успешный вход возвращает JSON с полем `token`.
+Production API: `https://mesto-api.rustik-yuldashev.workers.dev`.
 
-| Действие | Маршруты с Bearer JWT |
-| --- | --- |
-| Читать и редактировать профиль | `GET /users/me`, `PATCH /users/me`, `PATCH /users/me/avatar` |
-| Смотреть пользователей | `GET /users`, `GET /users/:id` |
-| Работать с лентой | `GET /cards`, `POST /cards`, `DELETE /cards/:cardId` |
-| Поставить или снять лайк | `PUT /cards/:cardId/likes`, `DELETE /cards/:cardId/likes` |
+| Метод | Маршрут | Назначение |
+| --- | --- | --- |
+| `POST` | `/signup` | Регистрация |
+| `POST` | `/signin` | Вход и получение JWT |
+| `GET` | `/users`, `/users/me`, `/users/:id` | Чтение профилей |
+| `PATCH` | `/users/me`, `/users/me/avatar` | Изменение профиля и аватара |
+| `GET`, `POST` | `/cards` | Просмотр и создание карточек |
+| `DELETE` | `/cards/:cardId` | Удаление карточки владельцем |
+| `PUT`, `DELETE` | `/cards/:cardId/likes` | Поставить или снять лайк |
 
-Пример чтения ленты в локальном Worker. Подставьте JWT тестовой учётной записи в переменную shell `TOKEN`.
-
-```sh
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8787/cards
-```
-
-Ответ — массив карточек, для пустой ленты — `[]`. У карточки есть поля `name`, `link`, `owner` и `likes`.
+Защищённые маршруты требуют заголовок `Authorization: Bearer <JWT>`.
 
 ## Локальная разработка
 
-**Клиент.** Из корня репозитория выполните
+### Frontend
 
 ```sh
 cd frontend
@@ -63,19 +80,48 @@ npm ci
 npm start
 ```
 
-По умолчанию клиент обращается к опубликованному API. Для собственного экземпляра задайте `REACT_APP_API_BASE_URL` в `frontend/.env.local` до запуска.
+Клиент запускается через Create React App. Адрес API можно задать в `frontend/.env.local` переменной `REACT_APP_API_BASE_URL`.
 
-**Worker с локальной D1.** В другом терминале из корня перейдите в `backend/`, установите зависимости и создайте `.dev.vars` с отдельным случайным `JWT_SECRET`. Затем выполните
+### Backend — Cloudflare Worker
+
+```sh
+cd backend
+npm ci
+```
+
+Создайте локальный `.dev.vars` и задайте тестовый секрет:
+
+```env
+JWT_SECRET=use-a-long-random-local-value
+```
+
+Примените миграции к локальной D1 и запустите Worker:
 
 ```sh
 npx wrangler d1 migrations apply mesto-api-db --local
 npm run cf:dev
 ```
 
-Подробности конфигурации и прежний вариант на Express описаны в [документации backend](backend/README.md).
+Для production-обслуживания секрет задаётся через Wrangler secret management. Не коммитьте `.dev.vars`, токены и ключи.
 
 ## Тестирование
 
-В `frontend/` команда `npm test -- --watchAll=false` проверяет обработку HTTP-ответов. `npm run build` собирает клиент. В `backend/` команда `npm test` относится к прежнему Express API. Для интеграционных тестов MongoDB используйте отдельную одноразовую базу с суффиксом `_test` в `MONGODB_TEST_URI`: набор тестов очищает данные.
+В `frontend/`:
 
-В манифесте серверной части указана лицензия ISC. [package.json](backend/package.json)
+```sh
+npm test -- --watchAll=false
+npm run build
+```
+
+В `backend/`:
+
+```sh
+npm test
+npm run lint
+```
+
+Интеграционные тесты legacy Express/MongoDB могут очищать выбранную базу. Для них используйте только отдельную одноразовую базу с именем, оканчивающимся на `_test`; никогда не указывайте production URI.
+
+## Лицензия
+
+В манифесте backend указана лицензия ISC.
